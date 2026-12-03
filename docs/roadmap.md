@@ -1,29 +1,27 @@
-# Plano de quatro dias
+# Plano de execução e estudo — quatro dias
 
-## Dia 1 — Base e API
-- [ ] Clonar/atualizar branch feat/mvp-4-dias, Java 21, Maven.
-- [ ] Executar clean verify e serviço de teste.
-- [ ] Ler EstadoServico, ServicoMonitorado, Coordenador, CadastroServicoRequest e MonitoramentoController.
-- [ ] Executar os testes de cadastro e requisições HTTP.
-- [ ] Exercício: implementar exclusão com teste de ID inexistente.
+Código preparado para revisão e validação pelo grupo. Não marcar testes como aprovados antes de executá-los.
 
-## Dia 2 — RabbitMQ
-- [ ] Subir broker pelo Compose e conferir painel.
-- [ ] Configurar fila sentinela.tarefas e fila sentinela.resultados, JSON, ACK e confirmação de publicação.
-- [ ] Implementar WorkerSentinela com VerificadorHTTP e publicar resultado.
-- [ ] Coordenador consumir resultado e atualizar registro.
-- [ ] Testar uma tarefa manual de ponta a ponta.
+| Dia | Estudo e entrega |
+|---|---|
+| 1 | Git, SDK 21, Maven clean verify, entender model/ e Coordenador, iniciar API e testar cadastro. |
+| 2 | RabbitMQ e Docker Compose, estudar Publicador, WorkerSentinela, DTOs e observar mensagens. |
+| 3 | Revisar RoundRobin e planejar/aceitarResultado; executar falhas e recuperação; validar Docker Swarm. |
+| 4 | Repetir testes, coletar métricas reais, elaborar relatório e ensaiar apresentação individual. |
 
-## Dia 3 — Monitoramento periódico
-- [ ] Agendar tarefas a cada 5 s, sem acumular tarefas por serviço.
-- [ ] Validar prazo e ID da tarefa; ignorar duplicados/antigos.
-- [ ] Timeout de resultado: marcar SUSPEITO, não FORA_DO_AR.
-- [ ] Testar HTTP 200, 503, recuperação e worker desligado.
+## Matriz de testes (preencher com evidências reais)
+| Teste | Resultado esperado | Resultado observado |
+|---|---|---|
+| mvn clean verify | BUILD SUCCESS | Pendente |
+| Dois serviços com alvo saudável | NO_AR e tarefas A/B | Pendente |
+| POST /derrubar | FORA_DO_AR | Pendente |
+| POST /restaurar | NO_AR | Pendente |
+| Escalar worker A para 0 | timeout e reatribuição B | Pendente |
+| Escalar A e B para 0 | SUSPEITO após expiração | Pendente |
+| Restaurar A/B | novas verificações NO_AR | Pendente |
+| Docker stack services | 5 serviços 1/1 | Pendente |
 
-## Dia 4 — Implantação e entrega
-- [ ] Executar coordenador, worker, broker e alvo em containers.
-- [ ] Validar Swarm local se exigido, adaptar stack e imagens.
-- [ ] Painel HTML simples se o fluxo estiver estável; senão demonstrar via REST.
-- [ ] Registrar métricas, limitações e ensaiar demonstração.
+Registre métricas antes/depois, horário de falha e recuperação, logs e prints. O relatório deve distinguir observação de expectativa. Testes unitários simulam tempo, distribuição, reatribuição, deduplicação e estados; não substituem teste real no Swarm.
 
-Critério principal: cadastro → tarefa → worker → resultado → estado atualizado. Não afirmar balanceamento/quórum/failover. Priorizar integração funcional sobre interface.
+## Arguição
+Explicar por que filas separadas são necessárias; o que acontece quando worker morre; por que não há exatamente uma execução; diferença entre indisponibilidade do alvo e timeout de worker; limitações do nó único; e diferença entre Swarm reiniciar processo e nosso algoritmo redistribuir tarefa.
