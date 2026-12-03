@@ -1,15 +1,17 @@
-# Arquitetura planejada
+# Arquitetura reduzida
 
 ```mermaid
 flowchart LR
- P[Painel] --> C[Coordenador]
- C <--> R[RabbitMQ]
- R <--> A[Sentinela A]
- R <--> B[Sentinela B]
- R <--> D[Sentinela C]
- A --> T[Serviços HTTP]
- B --> T
- D --> T
+ P[Cliente ou painel] --> C[Coordenador]
+ C -->|tarefas| R[RabbitMQ]
+ R --> W[Sentinela única]
+ W -->|GET /saude| T[Serviço de teste]
+ W -->|resultados| R
+ R --> C
 ```
 
-Hash consistente com pesos, filas direcionadas por sentinela, ACK manual após confirmação de publicação e persistência, deduplicação por tarefa e rodada, heartbeat a cada 2 s e timeout de 6 s. Sem maioria, manter SUSPEITO. Coordenador e RabbitMQ são pontos únicos de falha nesta proposta.
+Um mesmo projeto Java em três perfis: coordenador, sentinela e teste. Coordenador recebe cadastro, guarda estado e agenda tarefas. Worker recebe tarefas e verifica HTTP. RabbitMQ desacopla processos; não é um balanceador de nossa aplicação. O serviço de teste simula HTTP 200/503.
+
+Estados: SUSPEITO antes da primeira verificação, NO_AR após HTTP 200, FORA_DO_AR após falha HTTP observada pela sentinela. Falha de comunicação com a sentinela deve marcar informação desatualizada, não indisponibilidade comprovada do alvo. Não há confirmação independente.
+
+Dia 1: API em memória. Dia 2: filas duráveis, JSON, produtor/consumidor e retorno. Dia 3: agendamento de 5 s, identificação de tarefas, descarte de resultados antigos e timeout. Dia 4: Docker/Swarm local, testes e painel opcional. ACK e publisher confirms devem ser integrados antes de alegar confiabilidade. Sem autenticação; ambiente local autorizado apenas.
