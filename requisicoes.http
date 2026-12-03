@@ -1,0 +1,17 @@
+### Cadastrar serviço (coordenador na porta 8080)
+POST http://localhost:8080/api/servicos
+Content-Type: application/json
+
+{"nome":"Servico teste","urlSaude":"http://localhost:8081/saude"}
+
+### Listar
+GET http://localhost:8080/api/servicos
+
+### Saúde do alvo (perfil teste na porta 8081)
+GET http://localhost:8081/saude
+
+### Derrubar
+POST http://localhost:8081/derrubar
+
+### Restaurar
+POST http://localhost:8081/restaurar
