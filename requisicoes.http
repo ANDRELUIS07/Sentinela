@@ -1,0 +1,26 @@
+### Cadastro em Docker/Swarm (para IntelliJ local troque teste:8080 por localhost:8081)
+POST http://localhost:8080/api/servicos
+Content-Type: application/json
+
+{"nome":"Servico A","urlSaude":"http://teste:8080/saude"}
+
+### Segundo serviço para balanceamento
+POST http://localhost:8080/api/servicos
+Content-Type: application/json
+
+{"nome":"Servico B","urlSaude":"http://teste:8080/saude"}
+
+### Listar
+GET http://localhost:8080/api/servicos
+
+### Métricas
+GET http://localhost:8080/api/servicos/metricas
+
+### Saúde
+GET http://localhost:8081/saude
+
+### Derrubar
+POST http://localhost:8081/derrubar
+
+### Restaurar
+POST http://localhost:8081/restaurar
