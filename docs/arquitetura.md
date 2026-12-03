@@ -1,17 +1,30 @@
-# Arquitetura reduzida
+# Arquitetura do MVP
 
 ```mermaid
 flowchart LR
- P[Cliente ou painel] --> C[Coordenador]
- C -->|tarefas| R[RabbitMQ]
- R --> W[Sentinela única]
- W -->|GET /saude| T[Serviço de teste]
- W -->|resultados| R
+ P[Painel REST] --> C[Coordenador]
+ C -->|tarefas.A| R[RabbitMQ]
+ C -->|tarefas.B| R
+ R --> A[Worker A]
+ R --> B[Worker B]
+ A --> T[Alvo HTTP]
+ B --> T
+ A -->|resultados| R
+ B -->|resultados| R
  R --> C
 ```
 
-Um mesmo projeto Java em três perfis: coordenador, sentinela e teste. Coordenador recebe cadastro, guarda estado e agenda tarefas. Worker recebe tarefas e verifica HTTP. RabbitMQ desacopla processos; não é um balanceador de nossa aplicação. O serviço de teste simula HTTP 200/503.
+Uma classe WorkerSentinela com duas instâncias identificadas por A e B. Uma única instância não permitiria demonstrar a distribuição entre nós nem reatribuição a outro nó. O Swarm gerencia cinco serviços (coordenador, workers A/B, broker e alvo). Não substitui nossos algoritmos.
 
-Estados: SUSPEITO antes da primeira verificação, NO_AR após HTTP 200, FORA_DO_AR após falha HTTP observada pela sentinela. Falha de comunicação com a sentinela deve marcar informação desatualizada, não indisponibilidade comprovada do alvo. Não há confirmação independente.
+## Decisões
+RabbitMQ permite desacoplar produtor e consumidor, usar filas duráveis e confirmar mensagens. Kafka é desnecessário para tarefas independentes e histórico não exigido; chamada HTTP direta perderia o desacoplamento por fila. Docker Swarm foi escolhido por simplicidade de implantação local com stack declarativa.
 
-Dia 1: API em memória. Dia 2: filas duráveis, JSON, produtor/consumidor e retorno. Dia 3: agendamento de 5 s, identificação de tarefas, descarte de resultados antigos e timeout. Dia 4: Docker/Swarm local, testes e painel opcional. ACK e publisher confirms devem ser integrados antes de alegar confiabilidade. Sem autenticação; ambiente local autorizado apenas.
+Round-Robin: percorre lista fixa A/B em anel; avança índice por módulo 2, pula worker ocupado. O coordenador escolhe a fila; não usamos distribuição automática do RabbitMQ. Cada worker possui um slot de tarefa válida, impedindo backlog excessivo. Serviços elegíveis são ordenados pelo prazo, com prioridade a reatribuições.
+
+Tolerância: tarefa com prazo 8 s. Se não houver resultado válido até o prazo, marca SUSPEITO e tenta no outro worker. Após a segunda falha, espera 5 s antes de novo ciclo. Não há detecção global do estado do worker: um desligado poderá receber novas tentativas em outros ciclos. Resultados carregam ID de tarefa, rodada, serviço e worker; só a tentativa atual é aceita. Tarefas expiradas não são executadas; TTL limita mensagens acumuladas na fila. ACK automático ocorre após processamento bem-sucedido, resultado publicado com confirmação do broker; falhas de consumo não reentram indefinidamente, o coordenador recupera por timeout.
+
+## Estados
+SUSPEITO: ainda sem verificação ou resultado expirado; NO_AR: HTTP 200; FORA_DO_AR: falha HTTP/rede observada pelo worker. Recuperação por novo HTTP 200. Sem maioria independente, não se elimina falso positivo de rede.
+
+## Limites
+Estado volátil, nó físico único, coordenador/broker sem replicação, nenhum SLA. Interface local sem autenticação. Use somente destinos autorizados. Não foi acrescentado hash consistente, banco de dados ou quórum para caber em quatro dias.
