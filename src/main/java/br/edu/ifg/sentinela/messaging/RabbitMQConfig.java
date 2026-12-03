@@ -1,11 +1,22 @@
 package br.edu.ifg.sentinela.messaging;
+
 import org.springframework.context.annotation.*;
 import org.springframework.amqp.core.*;
-@Configuration @Profile({"coordenador","sentinela"})
+
+// Topologia do MVP: um único worker, portanto uma fila de tarefas basta.
+// Filas duráveis sobrevivem ao reinício do broker quando seu volume é preservado.
+@Configuration
+@Profile({"coordenador", "sentinela"})
 public class RabbitMQConfig {
- @Bean DirectExchange exchange(){return new DirectExchange("sentinela",true,false);}
- @Bean Queue resultados(){return new Queue("sentinela.resultados",true);}
- @Bean Queue heartbeats(){return new Queue("sentinela.heartbeats",true);}
- @Bean Binding resultadosBinding(DirectExchange exchange){return BindingBuilder.bind(resultados()).to(exchange).with("resultados");}
- @Bean Binding heartbeatsBinding(DirectExchange exchange){return BindingBuilder.bind(heartbeats()).to(exchange).with("heartbeats");}
+    public static final String TAREFAS = "sentinela.tarefas";
+    public static final String RESULTADOS = "sentinela.resultados";
+
+    // A exchange padrão do RabbitMQ encaminha mensagens pelo nome da fila.
+    @Bean
+    Queue tarefas() { return new Queue(TAREFAS, true); }
+
+    @Bean
+    Queue resultados() { return new Queue(RESULTADOS, true); }
+
+    // Próxima etapa: conversão JSON, publicação confirmada e consumo com ACK.
 }
