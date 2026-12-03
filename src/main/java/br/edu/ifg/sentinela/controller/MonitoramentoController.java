@@ -5,21 +5,18 @@ import br.edu.ifg.sentinela.coordenador.Coordenador;
 import br.edu.ifg.sentinela.model.ServicoMonitorado;
 import jakarta.validation.Valid;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
-// Camada HTTP: traduz requisições em chamadas ao coordenador, sem regras de negócio.
+// Camada HTTP: encaminha requisições ao coordenador, sem regras de negócio.
 @RestController
 @Profile("coordenador")
 @RequestMapping("/api/servicos")
 public class MonitoramentoController {
     private final Coordenador coordenador;
 
-    // Injeção por construtor: o Spring fornece o serviço.
     public MonitoramentoController(Coordenador coordenador) {
         this.coordenador = coordenador;
     }
@@ -35,13 +32,20 @@ public class MonitoramentoController {
     }
 
     @GetMapping
-    public List<ServicoMonitorado> listar() {
-        return coordenador.listarServicos();
-    }
+    public List<ServicoMonitorado> listar() { return coordenador.listarServicos(); }
 
     @GetMapping("/{id}")
     public ResponseEntity<ServicoMonitorado> consultar(@PathVariable UUID id) {
-        // Optional vazio resulta em HTTP 404.
         return ResponseEntity.of(coordenador.buscarServico(id));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> remover(@PathVariable UUID id) {
+        return coordenador.removerServico(id)
+                ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+
+    // Evidências quantitativas dos algoritmos para a demonstração acadêmica.
+    @GetMapping("/metricas")
+    public Map<String, Object> metricas() { return coordenador.metricas(); }
 }
