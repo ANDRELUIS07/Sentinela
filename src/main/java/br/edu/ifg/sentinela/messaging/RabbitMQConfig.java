@@ -3,20 +3,18 @@ package br.edu.ifg.sentinela.messaging;
 import org.springframework.context.annotation.*;
 import org.springframework.amqp.core.*;
 
-// Topologia do MVP: um único worker, portanto uma fila de tarefas basta.
-// Filas duráveis sobrevivem ao reinício do broker quando seu volume é preservado.
+// Filas separadas garantem que o algoritmo Java escolha o destino, não o broker.
 @Configuration
 @Profile({"coordenador", "sentinela"})
 public class RabbitMQConfig {
-    public static final String TAREFAS = "sentinela.tarefas";
+    public static final String TAREFAS = "sentinela.tarefas.";
     public static final String RESULTADOS = "sentinela.resultados";
 
-    // A exchange padrão do RabbitMQ encaminha mensagens pelo nome da fila.
+    // TTL impede acúmulo indefinido de tarefas de um worker desligado.
     @Bean
-    Queue tarefas() { return new Queue(TAREFAS, true); }
-
+    Queue tarefasA() { return QueueBuilder.durable(TAREFAS + "A").ttl(8000).build(); }
     @Bean
-    Queue resultados() { return new Queue(RESULTADOS, true); }
-
-    // Próxima etapa: conversão JSON, publicação confirmada e consumo com ACK.
+    Queue tarefasB() { return QueueBuilder.durable(TAREFAS + "B").ttl(8000).build(); }
+    @Bean
+    Queue resultados() { return QueueBuilder.durable(RESULTADOS).build(); }
 }
