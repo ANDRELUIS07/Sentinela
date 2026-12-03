@@ -7,9 +7,13 @@ spring:
     password: ${RABBITMQ_PASSWORD:local-dev-only}
     publisher-confirm-type: correlated
     publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
-        acknowledge-mode: manual
+        acknowledge-mode: auto
+        prefetch: 1
+        default-requeue-rejected: false
 management:
   endpoints:
     web:
