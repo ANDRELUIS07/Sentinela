@@ -8,10 +8,12 @@ import java.time.Instant;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Testes unitários determinísticos: exercitam regras sem Spring, Docker ou RabbitMQ. */
 class CoordenadorTest {
     private static final Instant AGORA = Instant.parse("2026-01-01T12:00:00Z");
 
     // O relógio é fornecido ao algoritmo: os testes não precisam de Thread.sleep.
+    /** Verifica ciclo de vida do cadastro e estado inicial sem medição. */
     @Test
     void cadastraConsultaRemove() {
         var c = new Coordenador();
@@ -24,12 +26,14 @@ class CoordenadorTest {
         assertTrue(c.listarServicos().isEmpty());
     }
 
+    /** Garante que protocolos fora de HTTP(S) não sejam aceitos. */
     @Test
     void rejeitaUrlInvalida() {
         var c = new Coordenador();
         assertThrows(IllegalArgumentException.class, () -> c.cadastrarServico("Teste", "ftp://localhost"));
     }
 
+    /** Exercita alternância, exclusão de ocupado e ausência de candidatos. */
     @Test
     void roundRobinAlternaEPulaOcupado() {
         var rr = new RoundRobin();
@@ -40,6 +44,7 @@ class CoordenadorTest {
         assertTrue(rr.escolher(Set.of()).isEmpty());
     }
 
+    /** Três serviços para dois slots: o terceiro aguarda um novo ciclo. */
     @Test
     void limitaUmaTarefaPorWorker() {
         var c = new Coordenador();
@@ -50,6 +55,7 @@ class CoordenadorTest {
         assertTrue(c.planejar(AGORA.plusSeconds(1)).isEmpty());
     }
 
+    /** Avança o relógio artificialmente, verifica outro destino e rejeita duplicados. */
     @Test
     void timeoutReatribuiEIgnoraResultadoAntigo() {
         var c = new Coordenador();
@@ -66,6 +72,7 @@ class CoordenadorTest {
         assertEquals(1L, c.metricas().get("reatribuicoes"));
     }
 
+    /** Após duas expirações, aguarda cinco segundos e mantém o estado SUSPEITO. */
     @Test
     void duasFalhasDeWorkerNaoProvamQuedaDoAlvo() {
         var c = new Coordenador();
@@ -78,6 +85,7 @@ class CoordenadorTest {
         assertEquals(1, c.planejar(AGORA.plusSeconds(21)).size());
     }
 
+    /** Resposta negativa muda estado para FORA_DO_AR; novo sucesso restaura NO_AR. */
     @Test
     void quedaERecuperacaoDoServico() {
         var c = new Coordenador();
@@ -90,6 +98,7 @@ class CoordenadorTest {
         assertEquals(EstadoServico.NO_AR, c.buscarServico(s.id()).orElseThrow().estado());
     }
 
+    /** Fábrica de resultados sintéticos, preservando os identificadores da tarefa. */
     private ResultadoVerificacao resultado(TarefaVerificacao t, boolean sucesso) {
         return new ResultadoVerificacao(t.id(), t.rodadaId(), t.servicoId(),
                 t.sentinelaId(), sucesso, 20, AGORA);
