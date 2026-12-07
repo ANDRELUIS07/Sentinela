@@ -1,3 +1,5 @@
+# Executar no HTTP Client do IntelliJ com o coordenador em execução.
+# As duas entradas exercitam a distribuição; apontam ao mesmo simulador.
 ### Cadastro em Docker/Swarm (para IntelliJ local troque teste:8080 por localhost:8081)
 POST http://localhost:8080/api/servicos
 Content-Type: application/json
