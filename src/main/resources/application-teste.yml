@@ -1,3 +1,4 @@
+# Simulador HTTP não depende do broker; não inclui RabbitMQ no indicador de saúde.
 management:
   health:
     rabbit:

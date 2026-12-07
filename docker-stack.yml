@@ -1,5 +1,7 @@
+# Implantação acadêmica em Swarm de nó único. Build antes de stack deploy.
 version: "3.8"
 services:
+  # Serviço de middleware com armazenamento local ao nó; não é um cluster HA.
   rabbitmq:
     image: rabbitmq:4-management
     environment:
@@ -12,11 +14,60 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    ports:
+      - "15672:15672"
+    deploy:
+      replicas: 1
+  # Uma réplica mantém uma única visão dos mapas em memória.
+  coordenador:
+    image: sentinela:local
+    environment:
+      SPRING_PROFILES_ACTIVE: coordenador
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-sentinela}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-dev-only}
+    ports:
+      - "8080:8080"
+    deploy:
+      replicas: 1
+      # Swarm reinicia processos; timeout Java recupera tarefas, responsabilidades distintas.
+      restart_policy:
+        condition: any
+  # Serviços distintos permitem injetar falha em A sem desligar B.
+  worker-a:
+    image: sentinela:local
+    environment:
+      SPRING_PROFILES_ACTIVE: sentinela
+      SENTINELA_ID: A
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-sentinela}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-dev-only}
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+  # Mesma imagem, outro ID e outra fila; Swarm gerencia processos, não o Round-Robin Java.
+  worker-b:
+    image: sentinela:local
+    environment:
+      SPRING_PROFILES_ACTIVE: sentinela
+      SENTINELA_ID: B
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-sentinela}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-dev-only}
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+  # Alvo HTTP independente, utilizado para demonstração controlada.
   teste:
     image: sentinela:local
     environment:
       SPRING_PROFILES_ACTIVE: teste
     ports:
       - "8081:8080"
+    deploy:
+      replicas: 1
+# Nó único: volume e imagem local não pressupõem distribuição entre hosts.
 volumes:
   rabbit_data:

@@ -1,15 +1,25 @@
 spring:
   application:
     name: sentinela
+  # Variáveis de ambiente permitem usar a mesma imagem localmente e na rede Docker.
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     username: ${RABBITMQ_USER:sentinela}
     password: ${RABBITMQ_PASSWORD:local-dev-only}
+    # Confirmação correlacionada e retorno obrigatório permitem detectar NACK/sem rota.
     publisher-confirm-type: correlated
     publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
-        acknowledge-mode: manual
+        # AUTO confirma quando o listener termina sem exceção; não é ACK antecipado.
+        acknowledge-mode: auto
+        # Limita entregas não confirmadas por consumidor; o algoritmo reserva slots no Java.
+        prefetch: 1
+        # Evita reentrega infinita em erro; coordenador recupera tarefas pelo prazo.
+        default-requeue-rejected: false
+# Actuator expõe somente saúde e informações básicas.
 management:
   endpoints:
     web:

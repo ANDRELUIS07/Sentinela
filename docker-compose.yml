@@ -1,24 +1,74 @@
+# Desenvolvimento local: cada processo tem seu próprio container.
 services:
+  # Broker com painel de administração; volume conserva seus dados ao recriar container.
   rabbitmq:
     image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-sentinela}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-local-dev-only}
-    ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
     volumes:
       - rabbit_data:/var/lib/rabbitmq
+    # Healthcheck evita iniciar os consumidores antes de o broker responder.
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
-  teste:
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+  # Único build gera o JAR compartilhado; perfil seleciona a função do processo.
+  coordenador:
+    image: sentinela:local
     build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: coordenador
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-sentinela}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-dev-only}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+  # IDs diferentes vinculam cada instância à fila escolhida pelo algoritmo Java.
+  worker-a:
+    image: sentinela:local
+    environment:
+      SPRING_PROFILES_ACTIVE: sentinela
+      SENTINELA_ID: A
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-sentinela}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-dev-only}
+    depends_on:
+      coordenador:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+  # Mesmo código e imagem do A, mas fila e processo independentes.
+  worker-b:
+    image: sentinela:local
+    environment:
+      SPRING_PROFILES_ACTIVE: sentinela
+      SENTINELA_ID: B
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-sentinela}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-local-dev-only}
+    depends_on:
+      coordenador:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+  # Alvo controlado; porta 8081 no host mapeia para 8080 na rede Docker.
+  teste:
+    image: sentinela:local
     environment:
       SPRING_PROFILES_ACTIVE: teste
     ports:
       - "127.0.0.1:8081:8080"
+    depends_on:
+      coordenador:
+        condition: service_started
+# Somente o broker possui volume; cadastro do coordenador permanece volátil.
 volumes:
   rabbit_data:

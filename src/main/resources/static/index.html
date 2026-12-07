@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinela</title>
+<!-- CSS simples e responsivo: sem dependências ou etapa de build do frontend. -->
+<style>
+body{font:16px Arial,sans-serif;max-width:1000px;margin:36px auto;padding:0 16px;color:#161616;background:#fafafa}
+h1{margin-bottom:4px}section{border:1px solid #ddd;background:white;padding:18px;margin:18px 0;border-radius:6px}
+form{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;padding:8px;border:1px solid #bbb;border-radius:4px}input{flex:1;min-width:170px}button{cursor:pointer;background:#222;color:white}
+table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}th{background:#eee}
+.NO_AR{color:#176733}.SUSPEITO{color:#8b5900}.FORA_DO_AR{color:#b22222}
+small,#mensagem{color:#555}#metricas{white-space:pre-wrap} .scroll{overflow:auto}
+</style>
+</head>
+<body>
+<h1>Sentinela</h1><small>Monitoramento distribuído · workers A e B</small>
+<!-- Formulário envia apenas nome e URL; o servidor define ID e estado. -->
+<section><h2>Cadastrar serviço</h2>
+<form id="cadastro"><input id="nome" placeholder="Nome do serviço" required><input id="url" type="url" value="http://teste:8080/saude" required><button>Cadastrar</button></form>
+<p id="mensagem" role="status"></p></section>
+<section><h2>Disponibilidade</h2><div class="scroll"><table><thead><tr><th>Nome</th><th>URL</th><th>Estado</th><th>Latência</th><th>Ação</th></tr></thead><tbody id="servicos"></tbody></table></div></section>
+<section><h2>Métricas dos algoritmos</h2><pre id="metricas">Carregando...</pre></section>
+<script>
+// A API e o painel estão no mesmo servidor. Não é necessário CORS.
+const api='/api/servicos';
+const $=id=>document.getElementById(id);
+// Centraliza fetch, erros HTTP e tratamento de DELETE sem corpo (204).
+async function requisicao(url,opcoes){
+ const r=await fetch(url,opcoes);
+ if(!r.ok) throw new Error('HTTP '+r.status);
+ return r.status===204?null:r.json();
+}
+// Consulta cadastro e métricas em paralelo; reconstrói a tabela com dados atuais.
+async function atualizar(){
+ try{
+  const [servicos,m]=await Promise.all([requisicao(api),requisicao(api+'/metricas')]);
+  const linhas=servicos.map(s=>{
+   // textContent evita interpretar valores cadastrados como código HTML.
+   const tr=document.createElement('tr');
+   for(const valor of [s.nome,s.urlSaude,s.estado,s.ultimaLatencia<0?'—':s.ultimaLatencia+' ms']){
+    const td=document.createElement('td');td.textContent=valor;
+    if(valor===s.estado)td.className=s.estado;tr.append(td);
+   }
+   const td=document.createElement('td'), botao=document.createElement('button');
+   botao.textContent='Remover';
+   botao.onclick=async()=>{try{await requisicao(api+'/'+s.id,{method:'DELETE'});await atualizar()}catch(e){$('mensagem').textContent=e.message}};
+   td.append(botao);tr.append(td);return tr;
+  });
+  $('servicos').replaceChildren(...linhas);
+  $('metricas').textContent='Tarefas planejadas A: '+m.tarefasPlanejadas.A+'\nTarefas planejadas B: '+m.tarefasPlanejadas.B+'\nTimeouts: '+m.timeouts+'\nReatribuições: '+m.reatribuicoes+'\nResultados aceitos: '+m.resultadosAceitos+'\nPendentes: '+m.pendentes;
+ }catch(e){$('mensagem').textContent='Não foi possível atualizar: '+e.message}
+}
+// Impede recarga da página e envia o DTO de cadastro em JSON.
+$('cadastro').onsubmit=async e=>{
+ e.preventDefault();
+ try{await requisicao(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:$('nome').value,urlSaude:$('url').value})});
+ $('nome').value='';$('mensagem').textContent='Serviço cadastrado.';await atualizar()}catch(e){$('mensagem').textContent='Falha no cadastro: '+e.message}
+};
+// Consulta periódica do painel a cada 2 s; verificações reais ocorrem no backend.
+atualizar();setInterval(atualizar,2000);
+</script>
+</body>
+</html>

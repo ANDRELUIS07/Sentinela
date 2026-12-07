@@ -1,9 +1,11 @@
+# CI valida o build e testes em ambiente reproduzível; não testa containers.
 name: Sentinela CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+# Privilégio mínimo para o checkout do código.
 permissions:
   contents: read
 jobs:
@@ -16,4 +18,5 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # verify compila, testa e empacota; -B evita interação no pipeline.
       - run: mvn -B clean verify
