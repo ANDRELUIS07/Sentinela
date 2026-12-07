@@ -8,7 +8,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.time.Instant;
 
-/** Dispara o planejamento a cada segundo; cada serviço tem intervalo mínimo de 5 s. */
+/**
+ * Adaptador de tempo: dispara o planejamento e publica tarefas fora do bloqueio do coordenador.
+ * @Component registra o objeto no Spring; @Profile limita a execução ao coordenador.
+ * A regra dos 5 s reside no coordenador, não no agendador.
+ */
 @Component
 @Profile("coordenador")
 public class AgendadorVerificacao {
@@ -16,15 +20,18 @@ public class AgendadorVerificacao {
     private final Coordenador coordenador;
     private final Publicador publicador;
 
+    /** Recebe a regra de negócio e o adaptador de comunicação por injeção de dependência. */
     public AgendadorVerificacao(Coordenador coordenador, Publicador publicador) {
         this.coordenador = coordenador;
         this.publicador = publicador;
     }
 
+    /** fixedDelay espera 1 s após o fim da execução anterior, evitando ciclos sobrepostos deste método. */
     @Scheduled(fixedDelay = 1000)
     public void enviarTarefas() {
         for (var tarefa : coordenador.planejar(Instant.now())) {
             try {
+                // A escolha do destino já foi feita em Java; a fila é específica do worker.
                 publicador.enviar(RabbitMQConfig.TAREFAS + tarefa.sentinelaId(), tarefa);
                 log.info("Tarefa {} enviada ao worker {}", tarefa.id(), tarefa.sentinelaId());
             } catch (Exception e) {
