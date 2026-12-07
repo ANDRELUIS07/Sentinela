@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sentinela</title>
+<!-- CSS simples e responsivo: sem dependências ou etapa de build do frontend. -->
 <style>
 body{font:16px Arial,sans-serif;max-width:1000px;margin:36px auto;padding:0 16px;color:#161616;background:#fafafa}
 h1{margin-bottom:4px}section{border:1px solid #ddd;background:white;padding:18px;margin:18px 0;border-radius:6px}
@@ -15,6 +16,7 @@ small,#mensagem{color:#555}#metricas{white-space:pre-wrap} .scroll{overflow:auto
 </head>
 <body>
 <h1>Sentinela</h1><small>Monitoramento distribuído · workers A e B</small>
+<!-- Formulário envia apenas nome e URL; o servidor define ID e estado. -->
 <section><h2>Cadastrar serviço</h2>
 <form id="cadastro"><input id="nome" placeholder="Nome do serviço" required><input id="url" type="url" value="http://teste:8080/saude" required><button>Cadastrar</button></form>
 <p id="mensagem" role="status"></p></section>
@@ -24,15 +26,18 @@ small,#mensagem{color:#555}#metricas{white-space:pre-wrap} .scroll{overflow:auto
 // A API e o painel estão no mesmo servidor. Não é necessário CORS.
 const api='/api/servicos';
 const $=id=>document.getElementById(id);
+// Centraliza fetch, erros HTTP e tratamento de DELETE sem corpo (204).
 async function requisicao(url,opcoes){
  const r=await fetch(url,opcoes);
  if(!r.ok) throw new Error('HTTP '+r.status);
  return r.status===204?null:r.json();
 }
+// Consulta cadastro e métricas em paralelo; reconstrói a tabela com dados atuais.
 async function atualizar(){
  try{
   const [servicos,m]=await Promise.all([requisicao(api),requisicao(api+'/metricas')]);
   const linhas=servicos.map(s=>{
+   // textContent evita interpretar valores cadastrados como código HTML.
    const tr=document.createElement('tr');
    for(const valor of [s.nome,s.urlSaude,s.estado,s.ultimaLatencia<0?'—':s.ultimaLatencia+' ms']){
     const td=document.createElement('td');td.textContent=valor;
@@ -47,11 +52,13 @@ async function atualizar(){
   $('metricas').textContent='Tarefas planejadas A: '+m.tarefasPlanejadas.A+'\nTarefas planejadas B: '+m.tarefasPlanejadas.B+'\nTimeouts: '+m.timeouts+'\nReatribuições: '+m.reatribuicoes+'\nResultados aceitos: '+m.resultadosAceitos+'\nPendentes: '+m.pendentes;
  }catch(e){$('mensagem').textContent='Não foi possível atualizar: '+e.message}
 }
+// Impede recarga da página e envia o DTO de cadastro em JSON.
 $('cadastro').onsubmit=async e=>{
  e.preventDefault();
  try{await requisicao(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:$('nome').value,urlSaude:$('url').value})});
  $('nome').value='';$('mensagem').textContent='Serviço cadastrado.';await atualizar()}catch(e){$('mensagem').textContent='Falha no cadastro: '+e.message}
 };
+// Consulta periódica do painel a cada 2 s; verificações reais ocorrem no backend.
 atualizar();setInterval(atualizar,2000);
 </script>
 </body>
